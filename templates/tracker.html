@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JobMatch Tracker — {{ profile_name }}</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Application Tracker</h1>
+      <div class="meta"><a href="/" style="color:var(--accent);">← Back to JobMatch</a></div>
+    </div>
+    <div class="meta">{{ profile_name }}</div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Pipeline</h2>
+      <div class="score-ring">
+        <div><div class="meta">Total</div><div class="score-value good" style="font-size:1.5rem;">{{ summary.total }}</div></div>
+        <div><div class="meta">Active</div><div class="score-value mid" style="font-size:1.5rem;">{{ summary.active }}</div></div>
+        <div><div class="meta">Offers</div><div class="score-value good" style="font-size:1.5rem;">{{ summary.offers }}</div></div>
+        <div><div class="meta">Rejections</div><div class="score-value low" style="font-size:1.5rem;">{{ summary.rejections }}</div></div>
+      </div>
+      <p class="meta" style="margin-top:1rem;">
+        <strong>Urgency mode:</strong> Focus on Enterprise Sales / Account Director roles with OTE $250K+.
+        Apply when tailored score ≥ 85%. Run email scan daily after configuring <code>data/email_config.json</code>.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Email monitor</h2>
+      <p class="meta">Reads john@masoner.us via IMAP for rejections, interviews, and acknowledgments. Matches to tracked applications.</p>
+      <button type="button" id="scan-email-btn">Scan inbox (last 14 days)</button>
+      <pre id="email-scan-result" class="draft-preview" style="margin-top:1rem;min-height:60px;">Not scanned yet.</pre>
+    </section>
+
+    <section class="card">
+      <h2>Applications</h2>
+      <table class="history-table">
+        <thead>
+          <tr>
+            <th>Company</th><th>Role</th><th>Status</th><th>Scores</th><th>Applied</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for app in applications %}
+          <tr data-app-id="{{ app.id }}">
+            <td>{{ app.company }}</td>
+            <td>{{ app.job_title }}</td>
+            <td><span class="chip {{ 'match' if app.status in ('offer', 'acknowledged', 'interview') else ('miss' if app.status == 'rejected' else '') }}">{{ app.status }}</span></td>
+            <td>{{ app.baseline_score or '—' }} → {{ app.tailored_score or '—' }}</td>
+            <td>{{ (app.applied_at or '')[:10] or '—' }}</td>
+            <td>
+              <button type="button" class="btn-edit btn-thankyou" data-id="{{ app.id }}">Thank-you</button>
+              <button type="button" class="btn-edit btn-postmortem" data-id="{{ app.id }}">Post-mortem</button>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="meta">No applications tracked yet. Export + apply from JobMatch, or add Cobalt manually.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Recent email events</h2>
+      <table class="history-table">
+        <thead><tr><th>When</th><th>Class</th><th>Subject</th><th>Company</th></tr></thead>
+        <tbody>
+          {% for e in email_events %}
+          <tr>
+            <td>{{ (e.received_at or '')[:16] }}</td>
+            <td>{{ e.classification }}</td>
+            <td>{{ e.subject[:60] }}</td>
+            <td>{{ e.company or '—' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="meta">No email events yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card" id="detail-panel" style="display:none;">
+      <h2>Detail</h2>
+      <pre id="detail-output" class="draft-preview"></pre>
+    </section>
+  </main>
+
+  <script>
+    document.getElementById('scan-email-btn').addEventListener('click', async () => {
+      const el = document.getElementById('email-scan-result');
+      el.textContent = 'Scanning...';
+      const res = await fetch('/api/email/scan', { method: 'POST' });
+      const data = await res.json();
+      el.textContent = JSON.stringify(data, null, 2);
+      if (data.ok) setTimeout(() => location.reload(), 1500);
+    });
+
+    document.querySelectorAll('.btn-thankyou').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        const name = prompt('Hiring manager name (or leave blank for Hiring Team):') || '';
+        const res = await fetch(`/api/applications/${id}/thankyou`, {
+          method: 'POST',
+          body: new URLSearchParams({ hiring_manager_name: name, tone: 'post_application' }),
+        });
+        const data = await res.json();
+        if (!res.ok) return alert(data.error);
+        document.getElementById('detail-panel').style.display = 'block';
+        document.getElementById('detail-output').textContent = data.text + '\n\nDownload: ' + data.download;
+      });
+    });
+
+    document.querySelectorAll('.btn-postmortem').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        const email = prompt('Paste rejection email text (optional):') || '';
+        const res = await fetch(`/api/applications/${id}/postmortem`, {
+          method: 'POST',
+          body: new URLSearchParams({ rejection_email: email }),
+        });
+        const data = await res.json();
+        if (!res.ok) return alert(data.error);
+        document.getElementById('detail-panel').style.display = 'block';
+        document.getElementById('detail-output').textContent = JSON.stringify(data, null, 2);
+      });
+    });
+  </script>
+</body>
+</html>

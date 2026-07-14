@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "JobMatch Apply",
+  "version": "1.0.0",
+  "description": "Send LinkedIn and TheLadders jobs to your local JobMatch app.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://www.linkedin.com/*",
+    "https://www.theladders.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.linkedin.com/jobs/*"],
+      "js": ["content-shared.js", "content-linkedin.js"],
+      "css": ["styles.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.theladders.com/*"],
+      "js": ["content-shared.js", "content-theladders.js"],
+      "css": ["styles.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "JobMatch Apply"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

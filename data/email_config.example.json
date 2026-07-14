@@ -1,0 +1,8 @@
+{
+  "email": "you@example.com",
+  "app_password": "xxxx xxxx xxxx xxxx",
+  "imap_host": "imap.gmail.com",
+  "imap_port": 993,
+  "mailbox": "INBOX",
+  "notes": "Gmail / Google Workspace: regular password will NOT work for IMAP. Create an App Password at Google Account → Security → 2-Step Verification → App passwords. Copy this file to email_config.json and fill in real values."
+}

@@ -1,0 +1,82 @@
+{
+  "meta": {
+    "version": 4,
+    "source_file": "Your_Master_Resume.pdf",
+    "parsed_at": "2026-01-01",
+    "owner": "Your Name",
+    "notes": "Copy to master_profile.json and replace with your verified career facts."
+  },
+  "contact": {
+    "name": { "value": "Your Name", "locked": true },
+    "email": { "value": "you@example.com", "locked": true },
+    "phone": { "value": "555-555-5555", "locked": true },
+    "location": { "value": "City, State, ZIP, USA", "locked": true }
+  },
+  "summary_canonical": "Your canonical professional summary from your master resume.",
+  "career_arc": {
+    "summary": "Engineer → PM → Sales Leadership",
+    "phases": [
+      { "phase": "engineering", "label": "Technical foundation" },
+      { "phase": "sales_leadership", "label": "Enterprise sales" }
+    ],
+    "locked": true
+  },
+  "education": [
+    {
+      "id": "edu_primary",
+      "institution": "Your University",
+      "degree": "BS Your Major",
+      "export_format": "Your University\nBS Your Major",
+      "locked": true,
+      "verified_by_user": true,
+      "forbidden_substitutions": ["MIT", "Stanford"]
+    }
+  ],
+  "verified_achievements": [
+    {
+      "id": "quota_example",
+      "category": "sales_quota",
+      "description": "Exceeded annual quota by 150%",
+      "metrics": { "attainment_percent": 150 },
+      "locked": true,
+      "company": "Example Corp",
+      "tags": ["quota", "enterprise"]
+    }
+  ],
+  "roles": [
+    {
+      "id": "role_example",
+      "company": "Example Corp",
+      "title": "Director of Sales",
+      "location": "City, ST",
+      "start": "2020-01",
+      "end": "present",
+      "locked": true,
+      "bullets_canonical": [
+        "Led enterprise sales team selling SaaS and cybersecurity solutions.",
+        "Exceeded quota three consecutive years."
+      ]
+    }
+  ],
+  "skills": {
+    "canonical": ["Enterprise Sales", "Cybersecurity", "SaaS", "Channel Sales"],
+    "locked": false
+  },
+  "embellishment_rules": {
+    "allowed": [
+      "Stronger action verbs and impact framing",
+      "Reorder bullets for role type",
+      "Mirror JD keywords when supported by role history",
+      "Surface verified metrics from verified_achievements"
+    ],
+    "forbidden": [
+      "Change education institutions or degrees",
+      "Change employer names, titles, or employment dates",
+      "Invent metrics, awards, or certifications",
+      "Add skills not evidenced in roles or achievements"
+    ],
+    "require_user_approval_before_export": true
+  },
+  "verified_context": [],
+  "pending_verification": []
+}

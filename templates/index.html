@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JobMatch — {{ profile_name }}</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>JobMatch</h1>
+      <div class="meta">Master: {{ profile_source }} · Local only · Personal use</div>
+    </div>
+    <div class="meta">
+      {{ profile_name }} · <a href="/tracker" style="color:var(--accent);">Application Tracker</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="card how-to">
+      <h2>How to use this</h2>
+      <ol>
+        <li><strong>Import</strong> a LinkedIn or TheLadders URL — or paste the job description manually.</li>
+        <li>Click <em>Analyze &amp; Tailor</em>.</li>
+        <li><strong>Review</strong> each section — click <em>Accept</em> or <em>Edit &amp; Accept</em> (or <em>Accept All</em>).</li>
+        <li><strong>Rescore</strong> your tailored resume. Target: <strong>85–90%</strong>.</li>
+        <li>If below target, edit accepted bullets to honestly include missing keywords, then rescore again.</li>
+        <li>At <strong>85%+</strong>, download your tailored <strong>DOCX/PDF</strong> and application package.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h2>Import from LinkedIn or TheLadders</h2>
+      <p class="meta">Paste a job URL, or install the <strong>JobMatch Apply</strong> browser extension (<code>.\install-extension.ps1</code>) and click <em>Apply via JobMatch</em> on LinkedIn or TheLadders.</p>
+      <div class="import-row">
+        <input type="url" id="import_url" placeholder="https://www.linkedin.com/jobs/view/… or theladders.com/…" />
+        <button type="button" id="import-btn">Import job</button>
+      </div>
+      <div class="loading" id="import-loading">Fetching job posting…</div>
+      <pre id="import-status" class="meta import-status"></pre>
+    </section>
+
+    <section class="card">
+      <h2>Step 1 — Analyze Job Description</h2>
+      <form id="analyze-form">
+        <div class="form-row">
+          <div>
+            <label for="job_title">Job title (optional)</label>
+            <input type="text" id="job_title" name="job_title" placeholder="e.g. National Sales Director" />
+          </div>
+          <div>
+            <label for="company">Company (optional)</label>
+            <input type="text" id="company" name="company" placeholder="e.g. Cobalt" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label for="application_url">Application URL (optional — for package &amp; open link)</label>
+            <input type="url" id="application_url" name="application_url" placeholder="https://jobs.lever.co/company/role-id" />
+          </div>
+        </div>
+        <div>
+          <label for="jd_text">Paste job description</label>
+          <textarea id="jd_text" name="jd_text" placeholder="Paste the full job posting here..." required></textarea>
+        </div>
+        <div class="options">
+          <label class="inline">
+            <input type="checkbox" id="use_llm" name="use_llm" />
+            Enhance with Ollama (slower, optional)
+          </label>
+          <label class="inline">
+            <input type="checkbox" id="save" name="save" checked />
+            Save to tracker
+          </label>
+        </div>
+        <button type="submit" id="submit-btn">Analyze &amp; Tailor</button>
+        <div class="loading" id="loading">Analyzing against your master profile…</div>
+      </form>
+    </section>
+
+    <section id="results" class="card">
+      <h2>Step 2 — Review proposed changes</h2>
+      <div id="validation-box"></div>
+
+      <div class="score-ring">
+        <div>
+          <div class="meta">Baseline score (master resume)</div>
+          <div class="score-value" id="score">—</div>
+        </div>
+        <div>
+          <div class="meta">Detected emphasis</div>
+          <div id="emphasis" class="emphasis-label">—</div>
+        </div>
+        <div>
+          <div class="meta">Your target</div>
+          <div class="target-range">85 – 90%</div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:1.25rem;">
+        <div>
+          <h3 class="subhead">Matched keywords</h3>
+          <div class="chips" id="matched"></div>
+        </div>
+        <div>
+          <h3 class="subhead">Missing / weak</h3>
+          <div class="chips" id="missing"></div>
+        </div>
+      </div>
+
+      <div class="review-toolbar">
+        <button type="button" id="accept-all-btn" class="btn-success" disabled>Accept all proposed changes</button>
+        <span class="meta" id="accept-progress">0 of 0 accepted</span>
+      </div>
+
+      <p class="meta review-hint">Read each suggestion below. Accept as-is, or edit the text then accept. Gap notes are advisory only.</p>
+      <div id="suggestions"></div>
+
+      <div id="llm-box" style="display:none;margin-top:1rem;">
+        <h3 class="subhead">Ollama enhancement</h3>
+        <pre id="llm-note" class="llm-note"></pre>
+      </div>
+    </section>
+
+    <section id="rescore-panel" class="card">
+      <h2>Step 3 — Rescore tailored resume</h2>
+      <p class="meta">After accepting changes, rescore measures your tailored resume against the same job description.</p>
+      <button type="button" id="rescore-btn" disabled>Rescore tailored resume</button>
+      <div class="loading" id="rescore-loading">Rescoring…</div>
+
+      <div id="rescore-results" class="rescore-results">
+        <div class="score-compare">
+          <div>
+            <div class="meta">Baseline</div>
+            <div id="rescore-baseline" class="score-value">—</div>
+          </div>
+          <div class="arrow">→</div>
+          <div>
+            <div class="meta">Tailored</div>
+            <div id="rescore-new" class="score-value">—</div>
+          </div>
+          <div>
+            <div class="meta">Change</div>
+            <div id="rescore-delta" class="delta">—</div>
+          </div>
+        </div>
+        <div id="target-message" class="target-message"></div>
+        <div class="grid-2" style="margin-top:1rem;">
+          <div>
+            <h3 class="subhead">Now matched</h3>
+            <div class="chips" id="rescore-matched"></div>
+          </div>
+          <div>
+            <h3 class="subhead">Still missing</h3>
+            <div class="chips" id="rescore-missing"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="draft-panel" class="card">
+      <h2>Your tailored resume draft</h2>
+      <p class="meta">Preview of accepted changes applied to your master profile.</p>
+      <pre id="draft-preview" class="draft-preview">Accept changes and rescore to build your draft.</pre>
+    </section>
+
+    <section id="export-panel" class="card">
+      <h2>Step 4 — Download &amp; apply</h2>
+      <p class="meta">Available when tailored score is <strong>85% or higher</strong>. Creates resume DOCX, PDF (if Word is installed), cover letter, and a ZIP package.</p>
+      <div id="export-gate" class="export-gate">Rescore to 85%+ to unlock downloads.</div>
+      <div id="export-actions" class="export-actions" style="display:none;">
+        <button type="button" id="build-package-btn" class="btn-success">Build application package</button>
+        <button type="button" id="open-apply-url-btn" class="btn-secondary" style="display:none;">Open application page</button>
+      </div>
+      <div id="ats-assist-panel" class="ats-assist-panel" style="display:none;">
+        <h3 class="subhead">Browser assist <span id="ats-badge" class="chip match"></span></h3>
+        <p class="meta" id="ats-assist-hint">Greenhouse detected — launches a browser window, fills your profile, and attaches the exported resume.</p>
+        <div class="ats-assist-actions">
+          <button type="button" id="greenhouse-fill-btn" class="btn-secondary">Auto-fill form (review before submit)</button>
+          <button type="button" id="greenhouse-submit-btn" class="btn-success">Auto-fill &amp; submit</button>
+          <button type="button" id="fetch-code-btn" class="btn-edit">Fetch verification code from email</button>
+        </div>
+        <div id="verification-row" class="verification-row" style="display:none;">
+          <label class="meta" for="verification-code">Greenhouse security code</label>
+          <input type="text" id="verification-code" maxlength="8" placeholder="8-character code" />
+        </div>
+        <pre id="ats-assist-status" class="meta ats-status"></pre>
+      </div>
+      <div id="export-downloads" class="export-downloads"></div>
+      <p class="meta auto-apply-note">
+        <strong>Phase 2 — Browser assist:</strong> Greenhouse jobs can auto-fill from your profile and exported resume.
+        You still review the form before submit. Lever and Workday support is planned next.
+      </p>
+    </section>
+
+    {% if history %}
+    <section class="card">
+      <h2>Recent analyses</h2>
+      <table class="history-table">
+        <thead>
+          <tr><th>Date</th><th>Title</th><th>Company</th><th>Score</th></tr>
+        </thead>
+        <tbody id="history-body">
+          {% for row in history %}
+          <tr data-id="{{ row.id }}">
+            <td>{{ row.created_at[:16] }}</td>
+            <td>{{ row.job_title or '—' }}</td>
+            <td>{{ row.company or '—' }}</td>
+            <td>{{ row.match_score }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% endif %}
+  </main>
+
+  <script>
+    const state = {
+      suggestions: [],
+      accepted: {},
+      baselineScore: 0,
+      tailoredScore: 0,
+      match: null,
+      ats: null,
+      applicationId: null,
+    };
+
+    function fillImportForm(data) {
+      document.getElementById('job_title').value = data.job_title || '';
+      document.getElementById('company').value = data.company || '';
+      document.getElementById('application_url').value = data.application_url || '';
+      document.getElementById('jd_text').value = data.jd_text || '';
+      if (data.source_url) {
+        document.getElementById('import_url').value = data.source_url;
+      }
+
+      const parts = [
+        `Imported from ${data.source || 'job board'}`,
+        data.location ? `Location: ${data.location}` : '',
+        data.salary_note ? data.salary_note : '',
+        data.apply_note || '',
+        data.offsite_apply ? 'Offsite apply — verify the application URL.' : '',
+      ].filter(Boolean);
+      document.getElementById('import-status').textContent = parts.join(' · ');
+      document.getElementById('analyze-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function loadLatestImport() {
+      const params = new URLSearchParams(window.location.search);
+      if (!params.has('imported')) return;
+
+      const loadingEl = document.getElementById('import-loading');
+      const statusEl = document.getElementById('import-status');
+      loadingEl.classList.add('visible');
+      statusEl.textContent = 'Loading job from browser extension…';
+      try {
+        const res = await fetch('/api/import/latest');
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'No import found');
+        fillImportForm(data);
+      } catch (err) {
+        statusEl.textContent = err.message;
+      } finally {
+        loadingEl.classList.remove('visible');
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    }
+
+    document.getElementById('import-btn').addEventListener('click', async () => {
+      const url = document.getElementById('import_url').value.trim();
+      if (!url) return alert('Paste a LinkedIn or TheLadders job URL first.');
+      const loadingEl = document.getElementById('import-loading');
+      const statusEl = document.getElementById('import-status');
+      loadingEl.classList.add('visible');
+      statusEl.textContent = '';
+      try {
+        const fd = new FormData();
+        fd.set('url', url);
+        const res = await fetch('/api/import/url', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Import failed');
+        fillImportForm(data);
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        loadingEl.classList.remove('visible');
+      }
+    });
+
+    loadLatestImport();
+
+    const form = document.getElementById('analyze-form');
+    const results = document.getElementById('results');
+    const loading = document.getElementById('loading');
+    const submitBtn = document.getElementById('submit-btn');
+
+    function esc(s) {
+      const d = document.createElement('div');
+      d.textContent = s || '';
+      return d.innerHTML;
+    }
+
+    function scoreClass(n) {
+      if (n >= 85) return 'good';
+      if (n >= 70) return 'mid';
+      return 'low';
+    }
+
+    function renderChips(el, items, cls) {
+      el.innerHTML = items.length
+        ? items.map(t => `<span class="chip ${cls}">${esc(t)}</span>`).join('')
+        : '<span class="meta">None</span>';
+    }
+
+    function acceptableSuggestions() {
+      return state.suggestions.filter(s => s.acceptable !== false);
+    }
+
+    function updateProgress() {
+      const total = acceptableSuggestions().length;
+      const done = Object.keys(state.accepted).length;
+      document.getElementById('accept-progress').textContent = `${done} of ${total} accepted`;
+      document.getElementById('accept-all-btn').disabled = total === 0 || done === total;
+      document.getElementById('rescore-btn').disabled = done === 0;
+    }
+
+    function buildAcceptedPayload() {
+      return Object.values(state.accepted);
+    }
+
+    function renderSuggestions() {
+      const sugEl = document.getElementById('suggestions');
+      sugEl.innerHTML = state.suggestions.map(item => {
+        const isGap = item.section === 'gaps' || item.acceptable === false;
+        const accepted = state.accepted[item.id];
+        const status = accepted ? 'accepted' : (isGap ? 'advisory' : 'pending');
+        const statusLabel = accepted ? '✓ Accepted' : (isGap ? 'Advisory only' : 'Pending review');
+
+        const actionBtns = isGap ? '' : `
+          <div class="suggestion-actions">
+            <button type="button" class="btn-accept" data-id="${item.id}" ${accepted ? 'disabled' : ''}>Accept</button>
+            <button type="button" class="btn-edit" data-id="${item.id}">Edit &amp; accept</button>
+            ${accepted ? `<button type="button" class="btn-undo" data-id="${item.id}">Undo</button>` : ''}
+          </div>
+          <div class="edit-panel" id="edit-${item.id}" style="display:none;">
+            <textarea class="edit-textarea" id="textarea-${item.id}">${esc(accepted ? accepted.text : item.suggested)}</textarea>
+            <div class="edit-actions">
+              <button type="button" class="btn-save-edit" data-id="${item.id}">Save &amp; accept</button>
+              <button type="button" class="btn-cancel-edit" data-id="${item.id}">Cancel</button>
+            </div>
+          </div>`;
+
+        const displayText = accepted ? accepted.text : item.suggested;
+
+        return `
+          <div class="suggestion ${status}" data-id="${item.id}">
+            <div class="suggestion-header">
+              <span class="section-tag">${esc(item.section)}${item.company ? ' · ' + esc(item.company) : ''}${item.title ? ' · ' + esc(item.title) : ''}</span>
+              <span class="status-badge ${status}">${statusLabel}</span>
+            </div>
+            ${item.original ? `<div class="original"><span class="label">Original</span>${esc(item.original)}</div>` : ''}
+            <div class="suggested-block">
+              <span class="label">${accepted ? 'Accepted text' : 'Proposed'}</span>
+              <div class="suggested" id="display-${item.id}">${esc(displayText)}</div>
+            </div>
+            <div class="reason">${esc(item.reason || '')}</div>
+            ${actionBtns}
+          </div>`;
+      }).join('');
+
+      updateProgress();
+    }
+
+    function acceptSuggestion(id, text) {
+      const item = state.suggestions.find(s => s.id === id);
+      if (!item || item.acceptable === false) return;
+      state.accepted[id] = {
+        id: item.id,
+        section: item.section,
+        text: text || item.suggested,
+        original: item.original || '',
+        role_id: item.role_id || null,
+        company: item.company || null,
+        title: item.title || null,
+      };
+      renderSuggestions();
+      document.getElementById('draft-preview').textContent =
+        'Accepted changes updated. Click "Rescore tailored resume" to measure your new match score.';
+    }
+
+    function undoAccept(id) {
+      delete state.accepted[id];
+      renderSuggestions();
+      document.getElementById('rescore-results').classList.remove('visible');
+    }
+
+    document.getElementById('suggestions').addEventListener('click', (e) => {
+      const id = e.target.dataset.id;
+      if (!id) return;
+
+      if (e.target.classList.contains('btn-accept')) {
+        const item = state.suggestions.find(s => s.id === id);
+        acceptSuggestion(id, item.suggested);
+      } else if (e.target.classList.contains('btn-edit')) {
+        document.getElementById(`edit-${id}`).style.display = 'block';
+      } else if (e.target.classList.contains('btn-cancel-edit')) {
+        document.getElementById(`edit-${id}`).style.display = 'none';
+      } else if (e.target.classList.contains('btn-save-edit')) {
+        const text = document.getElementById(`textarea-${id}`).value.trim();
+        if (!text) return alert('Text cannot be empty');
+        acceptSuggestion(id, text);
+        document.getElementById(`edit-${id}`).style.display = 'none';
+      } else if (e.target.classList.contains('btn-undo')) {
+        undoAccept(id);
+      }
+    });
+
+    document.getElementById('accept-all-btn').addEventListener('click', () => {
+      acceptableSuggestions().forEach(item => {
+        if (!state.accepted[item.id]) {
+          acceptSuggestion(item.id, item.suggested);
+        }
+      });
+    });
+
+    document.getElementById('rescore-btn').addEventListener('click', async () => {
+      const jd = document.getElementById('jd_text').value.trim();
+      const accepted = buildAcceptedPayload();
+      if (!accepted.length) return alert('Accept at least one change first.');
+
+      const rescoreLoading = document.getElementById('rescore-loading');
+      const rescoreBtn = document.getElementById('rescore-btn');
+      rescoreLoading.classList.add('visible');
+      rescoreBtn.disabled = true;
+
+      const fd = new FormData();
+      fd.set('jd_text', jd);
+      fd.set('accepted_json', JSON.stringify(accepted));
+      fd.set('baseline_score', String(state.baselineScore));
+
+      try {
+        const res = await fetch('/api/rescore', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Rescore failed');
+
+        const m = data.match;
+        document.getElementById('rescore-baseline').textContent = data.baseline_score + '%';
+        document.getElementById('rescore-new').textContent = m.score + '%';
+        document.getElementById('rescore-new').className = 'score-value ' + scoreClass(m.score);
+
+        const delta = data.delta;
+        const deltaEl = document.getElementById('rescore-delta');
+        deltaEl.textContent = (delta >= 0 ? '+' : '') + delta + '%';
+        deltaEl.className = 'delta ' + (delta >= 0 ? 'up' : 'down');
+
+        const tmsg = document.getElementById('target-message');
+        tmsg.className = 'target-message ' + data.target.status;
+        tmsg.textContent = data.target.message;
+
+        renderChips(document.getElementById('rescore-matched'), m.matched || [], 'match');
+        renderChips(document.getElementById('rescore-missing'), [...(m.missing || []), ...(m.partial || [])], 'miss');
+
+        document.getElementById('draft-preview').textContent = data.draft_preview || '';
+        document.getElementById('rescore-results').classList.add('visible');
+        state.tailoredScore = m.score;
+        updateExportPanel(data.ready_to_export);
+        document.getElementById('draft-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        rescoreLoading.classList.remove('visible');
+        rescoreBtn.disabled = Object.keys(state.accepted).length === 0;
+      }
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      loading.classList.add('visible');
+      submitBtn.disabled = true;
+      results.classList.remove('visible');
+      document.getElementById('rescore-results').classList.remove('visible');
+      state.suggestions = [];
+      state.accepted = {};
+
+      const fd = new FormData(form);
+      fd.set('use_llm', document.getElementById('use_llm').checked);
+      fd.set('save', document.getElementById('save').checked);
+
+      try {
+        const res = await fetch('/api/analyze', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Analysis failed');
+
+        const m = data.match;
+        const s = data.suggestions;
+        state.match = m;
+        state.baselineScore = m.score;
+        state.suggestions = s.suggestions || [];
+
+        document.getElementById('score').textContent = m.score + '%';
+        document.getElementById('score').className = 'score-value ' + scoreClass(m.score);
+        document.getElementById('emphasis').textContent = (m.emphasis || '').replace(/_/g, ' ');
+        renderChips(document.getElementById('matched'), m.matched || [], 'match');
+        renderChips(document.getElementById('missing'), [...(m.missing || []), ...(m.partial || [])], 'miss');
+
+        const v = s.validation || {};
+        const vbox = document.getElementById('validation-box');
+        vbox.className = 'validation ' + (v.valid ? 'ok' : 'bad');
+        vbox.textContent = v.valid
+          ? 'Validation passed — no forbidden facts detected in suggestions.'
+          : 'Validation issues: ' + (v.violations || []).join('; ');
+
+        renderSuggestions();
+
+        const llmBox = document.getElementById('llm-box');
+        if (s.llm_note) {
+          llmBox.style.display = 'block';
+          document.getElementById('llm-note').textContent = s.llm_note;
+        } else {
+          llmBox.style.display = 'none';
+        }
+
+        document.getElementById('draft-preview').textContent = 'Accept changes and rescore to build your draft.';
+        results.classList.add('visible');
+        document.getElementById('rescore-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        loading.classList.remove('visible');
+        submitBtn.disabled = false;
+      }
+    });
+
+    async function refreshAtsPanel(url) {
+      const panel = document.getElementById('ats-assist-panel');
+      if (!url) {
+        panel.style.display = 'none';
+        state.ats = null;
+        return;
+      }
+      const fd = new FormData();
+      fd.set('url', url);
+      try {
+        const res = await fetch('/api/ats/detect', { method: 'POST', body: fd });
+        const data = await res.json();
+        state.ats = data;
+        if (data.ats === 'greenhouse') {
+          panel.style.display = 'block';
+          document.getElementById('ats-badge').textContent = 'Greenhouse';
+          document.getElementById('ats-assist-hint').textContent =
+            'Launches Chromium, fills contact info, attaches your exported resume, and answers known custom questions (e.g. Cobalt). Review before submitting.';
+          document.getElementById('greenhouse-fill-btn').style.display = 'inline-block';
+          document.getElementById('greenhouse-submit-btn').style.display = 'inline-block';
+          document.getElementById('fetch-code-btn').style.display = 'inline-block';
+          document.getElementById('verification-row').style.display = 'flex';
+        } else {
+          panel.style.display = 'block';
+          document.getElementById('ats-badge').textContent = data.ats || 'Unknown ATS';
+          document.getElementById('ats-assist-hint').textContent =
+            data.note || 'Auto-fill not yet supported for this ATS. Use downloads and open the application page manually.';
+          document.getElementById('greenhouse-fill-btn').style.display = 'none';
+          document.getElementById('greenhouse-submit-btn').style.display = 'none';
+          document.getElementById('fetch-code-btn').style.display = 'none';
+          document.getElementById('verification-row').style.display = 'none';
+        }
+      } catch (_) {
+        panel.style.display = 'none';
+      }
+    }
+
+    function updateExportPanel(ready) {
+      const gate = document.getElementById('export-gate');
+      const actions = document.getElementById('export-actions');
+      const openBtn = document.getElementById('open-apply-url-btn');
+      const url = document.getElementById('application_url').value.trim();
+
+      if (ready) {
+        gate.style.display = 'none';
+        actions.style.display = 'flex';
+        openBtn.style.display = url ? 'inline-block' : 'none';
+        refreshAtsPanel(url);
+      } else {
+        gate.style.display = 'block';
+        gate.textContent = `Current tailored score: ${state.tailoredScore || '—'}%. Rescore to 85%+ to unlock downloads.`;
+        actions.style.display = 'none';
+        document.getElementById('export-downloads').innerHTML = '';
+        document.getElementById('ats-assist-panel').style.display = 'none';
+      }
+    }
+
+    async function launchGreenhouse(submit) {
+      const url = document.getElementById('application_url').value.trim();
+      if (!url) return alert('Add an application URL first.');
+      const fd = new FormData();
+      fd.set('url', url);
+      fd.set('company', document.getElementById('company').value);
+      fd.set('job_title', document.getElementById('job_title').value);
+      fd.set('submit', submit ? 'true' : 'false');
+      const code = document.getElementById('verification-code').value.trim();
+      if (code) fd.set('verification_code', code);
+
+      const statusEl = document.getElementById('ats-assist-status');
+      statusEl.textContent = 'Launching browser assist…';
+      const res = await fetch('/api/ats/greenhouse/fill', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        statusEl.textContent = data.error || 'Launch failed';
+        return alert(data.error || 'Launch failed');
+      }
+      statusEl.textContent = `${data.message} Resume: ${data.resume}`;
+    }
+
+    document.getElementById('open-apply-url-btn').addEventListener('click', () => {
+      const url = document.getElementById('application_url').value.trim();
+      if (url) window.open(url, '_blank');
+    });
+
+    document.getElementById('application_url').addEventListener('change', () => {
+      if (state.tailoredScore >= 85) refreshAtsPanel(document.getElementById('application_url').value.trim());
+    });
+
+    document.getElementById('greenhouse-fill-btn').addEventListener('click', () => launchGreenhouse(false));
+    document.getElementById('greenhouse-submit-btn').addEventListener('click', () => launchGreenhouse(true));
+
+    document.getElementById('fetch-code-btn').addEventListener('click', async () => {
+      const company = document.getElementById('company').value.trim();
+      const res = await fetch('/api/ats/greenhouse/code?company=' + encodeURIComponent(company));
+      const data = await res.json();
+      const statusEl = document.getElementById('ats-assist-status');
+      if (!res.ok) {
+        statusEl.textContent = data.error || 'No code found';
+        return alert(data.error || 'No code found');
+      }
+      document.getElementById('verification-code').value = data.code;
+      statusEl.textContent = `Code from email (${data.date}): ${data.code}`;
+    });
+
+    document.getElementById('build-package-btn').addEventListener('click', async () => {
+      const accepted = buildAcceptedPayload();
+      const fd = new FormData();
+      fd.set('accepted_json', JSON.stringify(accepted));
+      fd.set('job_title', document.getElementById('job_title').value);
+      fd.set('company', document.getElementById('company').value);
+      fd.set('application_url', document.getElementById('application_url').value);
+      fd.set('tailored_score', String(state.tailoredScore || 0));
+
+      try {
+        const res = await fetch('/api/export/package', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Export failed');
+
+        const d = data.downloads;
+        const links = [];
+        if (d.resume_pdf) links.push(`<a class="download-link" href="${d.resume_pdf}" download>Resume PDF</a>`);
+        links.push(`<a class="download-link" href="${d.resume_docx}" download>Resume DOCX</a>`);
+        links.push(`<a class="download-link" href="${d.cover_letter}" download>Cover Letter DOCX</a>`);
+        links.push(`<a class="download-link" href="${d.zip_package}" download>Full ZIP package</a>`);
+
+        state.applicationId = data.application_id;
+        state.ats = data.ats;
+        document.getElementById('export-downloads').innerHTML = `
+          <p class="meta">Saved to <code>${esc(data.folder)}</code></p>
+          <div class="download-row">${links.join('')}</div>
+        `;
+        if (data.ats && data.ats.ats === 'greenhouse') {
+          document.getElementById('ats-assist-panel').style.display = 'block';
+          document.getElementById('ats-badge').textContent = 'Greenhouse';
+        }
+        document.getElementById('export-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    document.getElementById('history-body')?.addEventListener('click', async (e) => {
+      const row = e.target.closest('tr[data-id]');
+      if (!row) return;
+      const res = await fetch('/api/history/' + row.dataset.id);
+      const data = await res.json();
+      if (!res.ok) return;
+      document.getElementById('jd_text').value = data.jd_text;
+      document.getElementById('job_title').value = data.job_title || '';
+      document.getElementById('company').value = data.company || '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  </script>
+</body>
+</html>

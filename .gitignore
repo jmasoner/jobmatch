@@ -1,0 +1,33 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Secrets & personal data (NEVER commit)
+data/email_config.json
+data/master_profile.json
+data/jobmatch.db
+data/last_import.json
+
+# Generated exports & resumes
+exports/*
+!exports/.gitkeep
+resumes/*
+!resumes/.gitkeep
+
+# Debug screenshots
+exports/*.png
+scripts/exports/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Playwright
+playwright-report/
+test-results/
